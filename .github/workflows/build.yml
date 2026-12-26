@@ -25,3 +25,12 @@ jobs:
         with:
           name: termweb-windows
           path: dist
+      - run: choco install innosetup -y --no-progress
+      - shell: pwsh
+        run: |
+          $iscc = (Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -First 1).FullName
+          & $iscc installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: termweb-setup
+          path: installer/termweb-setup.exe
