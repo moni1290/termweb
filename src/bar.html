@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><style>
+html,body{margin:0;overflow:hidden;background:#0c1014;color:#9fe8a8;font:14px/18px Consolas,monospace;white-space:pre;user-select:none}
+div{height:18px;overflow:hidden;padding:0 6px}
+b{cursor:pointer;font-weight:normal}b:hover{background:#9fe8a8;color:#0c1014}
+.on{color:#fff}form{display:flex;margin:0;padding:0 6px}
+input{flex:1;min-width:0;background:none;border:0;outline:0;padding:0;color:#fff;font:inherit;caret-color:#9fe8a8}
+.dim{color:#587a66}
+</style><div id="tabs"></div><div class="dim" id="r1"></div>
+<form><span><b data-c="back">[&lt;-]</b> <b data-c="forward">[-&gt;]</b> <b data-c="reload">[@]</b> <b data-c="home">[~]</b> | url: </span><input autofocus autocomplete="off" spellcheck="false"><span> | <b data-c="bm">[*]</b> <b data-c="bms">[=]</b> <b data-c="help">[?]</b></span></form>
+<div class="dim" id="r2"></div><div class="dim" id="msg">:: ready</div>
+<script>
+const $=s=>document.querySelector(s),i=$('input');
+const send=c=>location.href='https://term.invalid/?c='+encodeURIComponent(c);
+$('#r1').textContent=$('#r2').textContent='.-'.repeat(300);
+function el(text,cmd,cls){const b=document.createElement('b');b.textContent=text;b.className=cls||'';b.onclick=()=>send(cmd);return b}
+function render(tabs,active,url,msg){const t=$('#tabs');t.textContent='';
+tabs.forEach((name,n)=>{const on=n==active?'on':'';t.append(el((on?'.:[ ':' .[ ')+name.slice(0,18)+' ]',`tab ${n+1}`,on),el(on?'[x]:. ':'[x]. ',`close ${n+1}`,on))});
+t.append(el('[+]','newtab'));if(document.activeElement!=i)i.value=url;$('#msg').textContent=':: '+msg}
+document.querySelectorAll('b[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
+$('form').onsubmit=e=>{e.preventDefault();const c=i.value.trim();i.blur();if(c)send(c)};
+i.onfocus=()=>i.select();
+</script>
