@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-servo = { version = "=0.9.0", default-features = false, features = ["aws-lc-rs", "bundled", "clipboard", "js_jit", "no-wgl"] }
+servo = { version = "=0.9.0", default-features = false, features = ["aws-lc-rs", "bundled", "clipboard", "js_jit", "no-wgl", "harfrust"] }
 winit = "0.30.13"
 rustls = { version = "0.23", features = ["aws-lc-rs"] }
 url = "2.5"
