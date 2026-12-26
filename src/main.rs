@@ -177,8 +177,37 @@ impl WebViewDelegate for State {
         if is_tab { self.status("ready"); }
     }
     fn notify_page_title_changed(&self, _: WebView, _: Option<String>) { self.status("ready"); }
-    fn notify_load_status_changed(&self, _: WebView, status: LoadStatus) {
-        self.status(if matches!(status, LoadStatus::Complete) { "done" } else { "loading ......" });
+    fn notify_load_status_changed(&self, view: WebView, status: LoadStatus) {
+        let done = matches!(status, LoadStatus::Complete);
+        self.status(if done { "done" } else { "loading ......" });
+        if done && view.url().is_some_and(|u| u.host_str() == Some("html.duckduckgo.com")) {
+            view.evaluate_javascript(r##"
+                (() => {
+                    const found = [...document.querySelectorAll('.result')].filter(r => r.querySelector('.result__a'));
+                    if (!found.length) return;
+                    const q = document.querySelector('input[name=q]')?.value || '';
+                    const add = (tag, text, css) => {
+                        const e = document.createElement(tag);
+                        e.textContent = text;
+                        e.style.cssText = css;
+                        return e;
+                    };
+                    const page = add('div', '', 'max-width:900px;padding:16px;white-space:pre-wrap');
+                    page.append(add('div', '$ search "' + q + '"\n' + '.-'.repeat(30) + '\n', 'color:#fff'));
+                    found.forEach((r, n) => {
+                        const a = r.querySelector('.result__a');
+                        const link = add('a', '[' + (n + 1) + '] ' + a.textContent.trim(), 'color:#fff');
+                        link.href = a.href;
+                        const site = r.querySelector('.result__url')?.textContent.trim() || '';
+                        const info = r.querySelector('.result__snippet')?.textContent.trim() || '';
+                        page.append(link, add('div', ' :  ' + site + '\n :  ' + info + '\n', ''));
+                    });
+                    document.head.querySelectorAll('style,link[rel=stylesheet]').forEach(e => e.remove());
+                    document.body.replaceChildren(page);
+                    document.body.style.cssText = 'margin:0;background:#0c1014;color:#9fe8a8;font:15px Consolas,monospace';
+                })()
+            "##, |_| {});
+        }
     }
     fn request_navigation(&self, view: WebView, request: NavigationRequest) {
         let from_prompt = self.prompt.borrow().as_ref().is_some_and(|p| p.id() == view.id());
