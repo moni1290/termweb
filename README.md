@@ -1,4 +1,4 @@
-<img src="termweb-logo.png" width="160">
+<img src="termweb.ico" width="160">
 
 # termweb
 
