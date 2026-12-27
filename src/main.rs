@@ -215,6 +215,8 @@ impl ApplicationHandler<Msg> for App {
 }
 
 fn main() {
+    // Keep WebView2 data in the user folder, so any install location works.
+    if let Some(dir) = std::env::var_os("LOCALAPPDATA") { std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", PathBuf::from(dir).join("termweb")); }
     let event_loop = EventLoop::<Msg>::with_user_event().build().expect("event loop");
     let token = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0).to_string();
     let mut app = App { proxy: event_loop.create_proxy(), token, bar: None, tabs: Vec::new(), window: None, active: 0, next: 0 };
