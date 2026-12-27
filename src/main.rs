@@ -259,7 +259,23 @@ impl ApplicationHandler<()> for App {
         let (p, b) = sizes(size, window.scale_factor());
         let page = Rc::new(parent.offscreen_context(p));
         let bar = Rc::new(parent.offscreen_context(b));
-        let servo = ServoBuilder::default().event_loop_waker(Box::new(self.waker.clone())).build();
+        // Web features that Servo leaves off by default.
+        let mut prefs = Preferences::default();
+        prefs.dom_adoptedstylesheet_enabled = true;
+        prefs.dom_async_clipboard_enabled = true;
+        prefs.dom_exec_command_enabled = true;
+        prefs.dom_fontface_enabled = true;
+        prefs.dom_indexeddb_enabled = true;
+        prefs.dom_intersection_observer_enabled = true;
+        prefs.dom_offscreen_canvas_enabled = true;
+        prefs.dom_webgl2_enabled = true;
+        prefs.layout_css_aspect_ratio_enabled = true;
+        prefs.layout_css_backdrop_filter_enabled = true;
+        prefs.layout_css_columns_enabled = true;
+        prefs.layout_css_container_queries_enabled = true;
+        prefs.layout_css_font_variations_enabled = true;
+        prefs.layout_css_writing_mode_enabled = true;
+        let servo = ServoBuilder::default().preferences(prefs).event_loop_waker(Box::new(self.waker.clone())).build();
         let s = Rc::new(State { window, servo, parent, page, bar, prompt: Default::default(), tabs: Default::default(),
             active: Cell::new(0), typing: Cell::new(true), quit: Cell::new(false) });
         let prompt = s.view(s.bar.clone(), data_url(include_str!("bar.html")));
