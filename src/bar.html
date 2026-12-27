@@ -10,7 +10,7 @@ input{flex:1;min-width:0;background:none;border:0;outline:0;padding:0;color:#fff
 <div class="dim" id="r2"></div><div class="dim" id="msg">:: ready</div>
 <script>
 const $=s=>document.querySelector(s),i=$('input');
-const send=c=>location.href='https://term.invalid/?c='+encodeURIComponent(c);
+const send=c=>window.ipc.postMessage(c);
 $('#r1').textContent=$('#r2').textContent='.-'.repeat(300);
 function el(text,cmd,cls){const b=document.createElement('b');b.textContent=text;b.className=cls||'';b.onclick=()=>send(cmd);return b}
 function render(tabs,active,url,msg){const t=$('#tabs');t.textContent='';
