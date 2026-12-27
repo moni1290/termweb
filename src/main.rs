@@ -8,7 +8,7 @@ use winit::window::{Window, WindowId};
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebView, WebViewBuilder};
 
 const HELP: &str = "url bar: an address, or words to search
-commands: back forward reload home newtab tab <n> close bm bms history help exit
+commands: back forward reload home newtab tab <n> close bm bms history settings downloads help exit
 keys: ctrl+l url, ctrl+t new tab, ctrl+w close tab";
 
 // Runs in every page: keyboard shortcuts, and the terminal look for search results.
@@ -42,7 +42,7 @@ const PAGE_JS: &str = r##"
 })();
 "##;
 
-enum Msg { Command(String), Title(u32, String), Loaded(String), Loading }
+enum Msg { Command(String), Title(u32, String), Loaded(String), Loading, Notice(String) }
 
 struct Tab { id: u32, title: String, view: WebView }
 
@@ -54,6 +54,18 @@ struct App {
     window: Option<Window>,
     active: usize,
     next: u32,
+    color: String,
+    engine: String,
+}
+
+const COLORS: [(&str, &str); 3] = [("green", "#9fe8a8"), ("amber", "#ffc864"), ("white", "#e6edf3")];
+const ENGINES: [(&str, &str); 3] = [
+    ("duckduckgo", "https://html.duckduckgo.com/html/?q="),
+    ("brave", "https://search.brave.com/search?q="),
+    ("startpage", "https://www.startpage.com/do/search?q="),
+];
+fn pick(list: &[(&str, &'static str)], name: &str) -> &'static str {
+    list.iter().find(|(n, _)| *n == name).unwrap_or(&list[0]).1
 }
 
 fn js(text: &str) -> String {
@@ -72,24 +84,40 @@ fn rects(w: &Window) -> (Rect, Rect) {
     let rect = |y: u32, h: u32| Rect { position: PhysicalPosition::new(0, y as i32).into(), size: PhysicalSize::new(s.width, h).into() };
     (rect(0, bar), rect(bar, s.height - bar))
 }
-fn search_url(input: &str) -> String {
+fn search_url(input: &str, engine: &str) -> String {
     if input.starts_with("http://") || input.starts_with("https://") { return input.into(); }
     if !input.contains(' ') && input.contains('.') { return format!("https://{input}"); }
     let q: String = input.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
-    format!("https://html.duckduckgo.com/html/?q={q}")
+    format!("{}{q}", pick(&ENGINES, engine))
 }
 
 impl App {
+    fn themed(&self, html: &str) -> String {
+        html.replace("#9fe8a8", pick(&COLORS, &self.color))
+    }
+    fn settings(&self) {
+        let button = |command: String, label: &str, on: bool| format!("<a href='#' data-c='{command}'>[{}{label} ]</a>  ", if on { "*" } else { " " });
+        let colors: String = COLORS.iter().map(|(n, _)| button(format!("color {n}"), n, *n == self.color)).collect();
+        let engines: String = ENGINES.iter().map(|(n, _)| button(format!("engine {n}"), n, *n == self.engine)).collect();
+        let clear = button("clearhistory".into(), "clear history", false);
+        let html = format!("<meta charset='utf-8'><title>settings</title><style>body{{background:#0c1014;color:#9fe8a8;font:16px Consolas,monospace;padding:16px}}a{{color:#fff}}</style><pre>.:[ settings ]:.\n.-.-.-.-.-.-.-.-.-.-.-.-.-.-\n\ntext color\n  {colors}\n\nsearch engine\n  {engines}\n\ndata\n  {clear}</pre><script>document.querySelectorAll('a').forEach(a=>a.onclick=e=>{{e.preventDefault();window.ipc.postMessage('{}'+a.dataset.c)}})</script>", self.token);
+        let _ = self.tabs[self.active].view.load_html(&self.themed(&html));
+    }
+    fn save(&mut self) {
+        let _ = fs::write(file("settings.txt"), format!("{}\n{}", self.color, self.engine));
+        self.settings();
+    }
     fn new_tab(&mut self) {
         let Some(window) = &self.window else { return };
         self.next += 1;
         let id = self.next;
         let (ipc, title, load, popup) = (self.proxy.clone(), self.proxy.clone(), self.proxy.clone(), self.proxy.clone());
         let token = self.token.clone();
+        let (started, finished) = (self.proxy.clone(), self.proxy.clone());
         let view = WebViewBuilder::new()
             .with_bounds(rects(window).1)
-            .with_html(include_str!("start.html"))
-            .with_initialization_script(PAGE_JS.replace("TOKEN", &self.token))
+            .with_html(self.themed(include_str!("start.html")))
+            .with_initialization_script(self.themed(&PAGE_JS.replace("TOKEN", &self.token)))
             .with_ipc_handler(move |r: wry::http::Request<String>| {
                 if let Some(c) = r.body().strip_prefix(&token) { let _ = ipc.send_event(Msg::Command(c.into())); }
             })
@@ -100,6 +128,15 @@ impl App {
             .with_new_window_req_handler(move |url, _| {
                 if url.starts_with("http") { let _ = popup.send_event(Msg::Command(format!("popup {url}"))); }
                 NewWindowResponse::Deny
+            })
+            .with_download_started_handler(move |_, path| {
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let _ = started.send_event(Msg::Notice(format!("downloading {name} ......")));
+                true
+            })
+            .with_download_completed_handler(move |_, _, ok| {
+                let text = if ok { "download done, type downloads to open the folder" } else { "download failed" };
+                let _ = finished.send_event(Msg::Notice(text.into()));
             })
             .build_as_child(window)
             .expect("WebView2");
@@ -114,24 +151,32 @@ impl App {
         let (Some(bar), Some(tab)) = (&self.bar, self.tabs.get(self.active)) else { return };
         let names: Vec<String> = self.tabs.iter().map(|t| js(&t.title)).collect();
         let url = tab.view.url().ok().filter(|u| u.starts_with("http")).unwrap_or_default();
+        let _ = bar.evaluate_script(&format!("document.body.style.color='{}'", pick(&COLORS, &self.color)));
         let _ = bar.evaluate_script(&format!("render([{}],{},{},{})", names.join(","), self.active, js(&url), js(msg)));
     }
     fn show(&self, title: &str, text: &str) {
         let safe = text.replace('&', "&amp;").replace('<', "&lt;");
         let line = "-".repeat(60);
-        let _ = self.tabs[self.active].view.load_html(&format!("<meta charset='utf-8'><title>{title}</title><body style='background:#0c1014;color:#9fe8a8;font:15px Consolas,monospace'><pre>+{line}+\n  {title}\n+{line}+\n\n{safe}</pre>"));
+        let _ = self.tabs[self.active].view.load_html(&self.themed(&format!("<meta charset='utf-8'><title>{title}</title><body style='background:#0c1014;color:#9fe8a8;font:15px Consolas,monospace'><pre>+{line}+\n  {title}\n+{line}+\n\n{safe}</pre>")));
     }
     fn open(&self, input: &str) {
-        let _ = self.tabs[self.active].view.load_url(&search_url(input));
+        let _ = self.tabs[self.active].view.load_url(&search_url(input, &self.engine));
     }
     fn command(&mut self, el: &ActiveEventLoop, line: &str) {
         let (cmd, arg) = line.split_once(' ').unwrap_or((line, ""));
         let view = &self.tabs[self.active].view;
         let mut msg = "ready";
         match (cmd, arg) {
+            ("settings", "") => self.settings(),
+            ("color", c) if COLORS.iter().any(|(n, _)| *n == c) => { self.color = c.into(); self.save(); }
+            ("engine", e) if ENGINES.iter().any(|(n, _)| *n == e) => { self.engine = e.into(); self.save(); }
+            ("clearhistory", "") => { let _ = fs::remove_file(file("history.txt")); msg = "history cleared"; }
             ("exit", "") => el.exit(),
+            ("downloads", "") => if let Some(home) = std::env::var_os("USERPROFILE") {
+                let _ = std::process::Command::new("explorer").arg(PathBuf::from(home).join("Downloads")).spawn();
+            },
             ("help", "") => self.show("help", HELP),
-            ("home", "") => { let _ = view.load_html(include_str!("start.html")); }
+            ("home", "") => { let _ = view.load_html(&self.themed(include_str!("start.html"))); }
             ("back", "") => { let _ = view.evaluate_script("history.back()"); }
             ("forward", "") => { let _ = view.evaluate_script("history.forward()"); }
             ("reload", "") => { let _ = view.reload(); }
@@ -195,6 +240,7 @@ impl ApplicationHandler<Msg> for App {
                 self.status("ready");
             }
             Msg::Loading => self.status("loading ......"),
+            Msg::Notice(text) => self.status(&text),
             Msg::Loaded(url) => {
                 if url.starts_with("http") { let _ = append("history.txt", &url); }
                 self.status("done");
@@ -219,6 +265,10 @@ fn main() {
     if let Some(dir) = std::env::var_os("LOCALAPPDATA") { std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", PathBuf::from(dir).join("termweb")); }
     let event_loop = EventLoop::<Msg>::with_user_event().build().expect("event loop");
     let token = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0).to_string();
-    let mut app = App { proxy: event_loop.create_proxy(), token, bar: None, tabs: Vec::new(), window: None, active: 0, next: 0 };
+    let saved = fs::read_to_string(file("settings.txt")).unwrap_or_default();
+    let mut lines = saved.lines();
+    let color = lines.next().unwrap_or("green").to_string();
+    let engine = lines.next().unwrap_or("duckduckgo").to_string();
+    let mut app = App { color, engine, proxy: event_loop.create_proxy(), token, bar: None, tabs: Vec::new(), window: None, active: 0, next: 0 };
     event_loop.run_app(&mut app).expect("run");
 }
