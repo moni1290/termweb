@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>termweb: a browser that looks like a terminal</title>
+<meta name="description" content="A Windows web browser with a terminal-style interface, written in Rust.">
+<style>
+:root{color-scheme:dark;--bg:#0c1014;--fg:#9fe8a8;--hi:#ffffff;--dim:#6f9a7f}
+@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f4f7f4;--fg:#1d6b30;--hi:#0c1014;--dim:#55705d}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Consolas,"Cascadia Mono",monospace}
+main{max-width:760px;margin:auto;padding:16px}
+a,button{color:var(--hi);font:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+a:hover,button:hover{background:var(--fg);color:var(--bg)}
+pre{font:inherit;line-height:1.2;overflow-x:auto;margin:0}
+.rule{overflow:hidden;white-space:nowrap;color:var(--dim)}
+.cta{display:inline-block;border:1px dashed var(--fg);padding:10px 16px;text-decoration:none}
+h2{font-size:16px;margin:32px 0 8px;color:var(--hi)}
+ul{list-style:none;padding:0;margin:0}li::before{content:":: ";color:var(--dim)}
+.win{border:1px dashed var(--dim);padding:8px 12px;overflow-x:auto;white-space:pre}
+</style>
+<main>
+<div>.:[ home ][x]:. [+]</div>
+<div class="rule" aria-hidden="true"></div>
+<div>[&lt;-] [-&gt;] [@] [~] | url: termweb</div>
+<div class="rule" aria-hidden="true"></div>
+<h1 hidden>termweb</h1>
+<pre aria-hidden="true">
+ _                                  _
+| |_ ___ _ __ _ __ _____      _____| |__
+| __/ _ \ '__| '_ ` _ \ \ /\ / / _ \ '_ \
+| ||  __/ |  | | | | | \ V  V /  __/ |_) |
+ \__\___|_|  |_| |_| |_|\_/\_/ \___|_.__/
+</pre>
+<p>A web browser that looks like a terminal.<br>Written in Rust, powered by Microsoft WebView2 (Chromium).</p>
+<p><a class="cta" href="https://github.com/moni1290/termweb/releases/latest">[ $ download for windows ]</a></p>
+<p><a href="https://github.com/moni1290/termweb">[ source on github ]</a></p>
+
+<h2>$ ls features</h2>
+<ul>
+<li>tabs, buttons and url bar made of text</li>
+<li>terminal-style DuckDuckGo results</li>
+<li>bookmarks and history saved on your PC</li>
+<li>downloads</li>
+<li>settings: text color and search engine</li>
+<li>installer with a folder picker</li>
+</ul>
+
+<h2>$ cat keys.txt</h2>
+<div class="win">ctrl+l ...... url bar
+ctrl+t ...... new tab
+ctrl+w ...... close tab
+bm .......... bookmark page
+help ........ all commands</div>
+
+<h2>$ theme</h2>
+<p><button data-c="#9fe8a8">[ green ]</button> <button data-c="#ffc864">[ amber ]</button> <button data-c="#e6edf3">[ white ]</button></p>
+<p class="rule" aria-hidden="true"></p>
+<p>Early project. Windows only. Needs the WebView2 Runtime.</p>
+</main>
+<script>
+document.querySelectorAll('.rule').forEach(e=>e.textContent='.-'.repeat(200));
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
+  const s=document.documentElement.style;
+  s.setProperty('--fg',b.dataset.c);s.setProperty('--bg','#0c1014');
+  s.setProperty('--hi','#ffffff');s.setProperty('--dim','#6f7f87');s.colorScheme='dark';
+});
+</script>
+</html>
