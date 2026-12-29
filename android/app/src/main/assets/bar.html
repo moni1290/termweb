@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;overflow:hidden;background:#0c1014;color:#9fe8a8;font:14px/30px monospace;white-space:nowrap}
+div,form{height:30px;margin:0;padding:0 6px;overflow-x:auto}form{display:flex;gap:6px}
+input{flex:1;min-width:0;background:none;border:0;border-bottom:1px dashed;outline:0;color:#fff;font:inherit}
+b{font-weight:normal;padding:4px}
+</style>
+<div id="tabs"></div>
+<form><span>url:</span><input type="text" enterkeyhint="go" autocapitalize="off" autocomplete="off"></form>
+<div id="nav"></div>
+<script>
+const i=document.querySelector('input'),send=c=>app.cmd(c);
+function el(parent,text,cmd){const b=document.createElement('b');b.textContent=text;b.onclick=()=>send(cmd);parent.append(b)}
+for(const [t,c] of [['[<-]','back'],['[->]','forward'],['[@]','reload'],['[~]','home'],['[+bm]','bm'],['[=]','bms'],['[*]','settings']])el(document.getElementById('nav'),t,c);
+function render(names,active,url,color){document.body.style.color=color;const t=document.getElementById('tabs');t.textContent='';
+names.forEach((n,k)=>{el(t,(k==active?'.:[ ':'.[ ')+n.slice(0,14)+' ]','tab '+k);el(t,'[x]','close '+k)});el(t,'[+]','newtab');
+if(document.activeElement!=i)i.value=url}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();const v=i.value.trim();i.blur();if(v)send('open '+v)};
+i.onfocus=()=>i.select();
+</script>
